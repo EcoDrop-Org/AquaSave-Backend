@@ -179,6 +179,7 @@ export const openApiDocument = {
           soilMoisturePct: { type: 'number', minimum: 0, maximum: 100 },
           temperatureC: { type: 'number' },
           humidityPct: { type: 'number', minimum: 0, maximum: 100 },
+          soilSensorOk: { type: 'boolean' },
           pumpOn: { type: 'boolean' },
           flowRateLMin: { type: 'number', minimum: 0 },
           batteryPct: { type: 'number', minimum: 0, maximum: 100 },
@@ -310,7 +311,15 @@ export const openApiDocument = {
         properties: {
           id: { type: 'string' },
           deviceId: { type: 'string' },
-          type: { type: 'string', enum: ['open-valve', 'close-valve'] },
+          type: {
+            type: 'string',
+            enum: [
+              'open-valve',
+              'close-valve',
+              'pause-device',
+              'resume-device',
+            ],
+          },
           status: {
             type: 'string',
             enum: ['pending', 'acknowledged', 'failed'],

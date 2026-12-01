@@ -12,6 +12,8 @@ const telemetrySchema = z.object({
   // Opcional: el firmware la omite si el DHT no responde.
   temperatureC: z.number().min(-20).max(80).optional(),
   humidityPct: z.number().min(0).max(100).optional(),
+  // El firmware avisa si el sensor de suelo quedo desconectado.
+  soilSensorOk: z.boolean().optional(),
   pumpOn: z.boolean().optional(),
   flowRateLMin: z.number().min(0).max(100).optional(),
   batteryPct: z.number().min(0).max(100).optional(),

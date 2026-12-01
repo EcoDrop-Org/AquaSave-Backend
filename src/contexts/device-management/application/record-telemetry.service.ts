@@ -11,6 +11,7 @@ export type RecordTelemetryInput = {
   // temperatura conocida.
   temperatureC?: number;
   humidityPct?: number;
+  soilSensorOk?: boolean;
   pumpOn?: boolean;
   flowRateLMin?: number;
   batteryPct?: number;
@@ -32,6 +33,7 @@ export class RecordTelemetryService {
       temperatureC:
         input.temperatureC ?? device.lastTelemetry?.temperatureC ?? 0,
       humidityPct: input.humidityPct ?? device.lastTelemetry?.humidityPct,
+      soilSensorOk: input.soilSensorOk,
       pumpOn: input.pumpOn,
       flowRateLMin: input.flowRateLMin,
       batteryPct: input.batteryPct,

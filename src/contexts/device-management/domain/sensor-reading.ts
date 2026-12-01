@@ -4,6 +4,12 @@ export type SensorReading = {
   temperatureC: number;
   /** Humedad relativa del aire (DHT11/DHT22), opcional. */
   humidityPct?: number;
+  /**
+   * false = el sensor de suelo leyo fuera del rango fisico plausible
+   * (desconectado o roto). El firmware deja de regar en automatico, asi que
+   * la app debe poder avisar al usuario en lugar de mostrar 0 % como real.
+   */
+  soilSensorOk?: boolean;
   /** Estado de la bomba reportado por el dispositivo. */
   pumpOn?: boolean;
   flowRateLMin?: number;
