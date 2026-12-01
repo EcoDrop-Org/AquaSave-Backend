@@ -17,11 +17,19 @@ export const createApp = (env: AppEnv, services: AppServices) => {
   app.use(cors({ origin: corsOrigin(env) }));
   app.use(express.json({ limit: '1mb' }));
 
+  // main.ts deja aqui el resultado de las migraciones. Reportarlo evita el
+  // diagnostico a ciegas: un 'ok' con database 'error' dice que la API esta
+  // viva pero sin base, en lugar de que todo quede colgado en silencio.
   app.get('/health', (_req, res) => {
-    res.json({
-      status: 'ok',
+    const dbError = app.locals.dbError as string | undefined;
+    const dbReady = app.locals.dbReady === true;
+
+    res.status(dbError ? 503 : 200).json({
+      status: dbError ? 'degraded' : 'ok',
       service: 'aquasave-api',
       environment: env.nodeEnv,
+      database: dbError ? 'error' : dbReady ? 'ready' : 'connecting',
+      ...(dbError ? { databaseError: dbError } : {}),
     });
   });
 
