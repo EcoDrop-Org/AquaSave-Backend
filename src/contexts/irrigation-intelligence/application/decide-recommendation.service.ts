@@ -58,9 +58,10 @@ export class DecideRecommendationService {
     };
     await this.decisions.save(decision);
 
-    // Solo los niveles que piden agua disparan riego al aceptar.
-    const wantsWater =
-      input.recommendedLevel === 'urgent' || input.recommendedLevel === 'soon';
+    // Solo el nivel que pide agua dispara riego al aceptar. Los niveles son
+    // los de RecommendationLevel ('ok' | 'watch' | 'act'): aceptar un 'ok'
+    // registra la decision pero no riega.
+    const wantsWater = input.recommendedLevel === 'act';
 
     if (input.action !== 'accepted' || !wantsWater) {
       return { decision, irrigationStarted: false };
