@@ -31,6 +31,10 @@ import { ListIrrigationEventsQuery } from './contexts/irrigation-intelligence/ap
 import { ScheduledIrrigationService } from './contexts/irrigation-intelligence/application/scheduled-irrigation.service.js';
 import { StartIrrigationService } from './contexts/irrigation-intelligence/application/start-irrigation.service.js';
 import { StopIrrigationService } from './contexts/irrigation-intelligence/application/stop-irrigation.service.js';
+import { DecideRecommendationService } from './contexts/irrigation-intelligence/application/decide-recommendation.service.js';
+import type { RecommendationDecisionRepository } from './contexts/irrigation-intelligence/domain/repositories/recommendation-decision-repository.js';
+import { FileRecommendationDecisionRepository } from './contexts/irrigation-intelligence/infrastructure/file-recommendation-decision.repository.js';
+import { PgRecommendationDecisionRepository } from './contexts/irrigation-intelligence/infrastructure/pg-recommendation-decision.repository.js';
 import { SyncPumpStateService } from './contexts/irrigation-intelligence/application/sync-pump-state.service.js';
 import type { EdgeDeviceGateway } from './contexts/irrigation-intelligence/domain/ports/edge-device-gateway.js';
 import { FileEdgeDeviceGateway } from './contexts/irrigation-intelligence/infrastructure/file-edge-device-gateway.js';
@@ -71,6 +75,14 @@ export const buildServices = (env: AppEnv, sql?: PgClient) => {
   const alertRepository: AlertRepository = sql
     ? new PgAlertRepository(sql)
     : new FileAlertRepository(env.dataDir);
+  const decisionRepository: RecommendationDecisionRepository = sql
+    ? new PgRecommendationDecisionRepository(sql)
+    : new FileRecommendationDecisionRepository(env.dataDir);
+  const startIrrigationService = new StartIrrigationService(
+    deviceRepository,
+    irrigationEventRepository,
+    edgeGateway,
+  );
   const weatherService = new OpenMeteoWeatherService();
   // Ambos son opcionales: sin API key el motor de reglas responde igual.
   const geminiAdvice = new GeminiAdviceService(
@@ -128,11 +140,13 @@ export const buildServices = (env: AppEnv, sql?: PgClient) => {
       repository: alertRepository,
     },
     irrigationIntelligence: {
-      startIrrigation: new StartIrrigationService(
+      startIrrigation: startIrrigationService,
+      decideRecommendation: new DecideRecommendationService(
+        decisionRepository,
         deviceRepository,
-        irrigationEventRepository,
-        edgeGateway,
+        startIrrigationService,
       ),
+      decisionRepository,
       stopIrrigation: new StopIrrigationService(
         deviceRepository,
         irrigationEventRepository,
@@ -176,6 +190,7 @@ export const buildServices = (env: AppEnv, sql?: PgClient) => {
         edgeGateway,
         env.scheduleTimezone,
         env.scheduledRunMinutes,
+        weatherService,
       ),
       edgeGateway,
       eventRepository: irrigationEventRepository,

@@ -4,6 +4,8 @@ import type { DeviceRepository } from '../../device-management/domain/repositori
 import type { EdgeDeviceGateway } from '../domain/ports/edge-device-gateway.js';
 import type { IrrigationEvent } from '../domain/irrigation-event.js';
 import type { IrrigationEventRepository } from '../domain/repositories/irrigation-event-repository.js';
+import { evaluateRainDeferral } from '../domain/rain-deferral.js';
+import type { WeatherIntegrationService } from '../domain/ports/weather-integration-service.js';
 
 type ScheduleSlot = {
   timeText: string;
@@ -35,7 +37,38 @@ export class ScheduledIrrigationService {
     private readonly edgeGateway: EdgeDeviceGateway,
     private readonly timezone: string,
     private readonly runMinutes: number,
+    /** Opcional: sin pronostico el aplazamiento por lluvia no se aplica. */
+    private readonly weather?: WeatherIntegrationService,
   ) {}
+
+  /**
+   * Registra el ciclo omitido con su motivo (US23). Antes solo se escribia
+   * en consola, asi que el usuario no podia saber por que no se rego.
+   */
+  private async recordSkip(
+    deviceId: string,
+    reason: string,
+    snapshot?: { soilMoisturePct?: number; temperatureC?: number },
+  ): Promise<void> {
+    const now = new Date().toISOString();
+    const event: IrrigationEvent = {
+      id: randomUUID(),
+      deviceId,
+      startedAt: now,
+      endedAt: now,
+      litersConsumed: 0,
+      triggerType: 'scheduled',
+      status: 'skipped',
+      wasSkipped: true,
+      skipReason: reason,
+      soilMoisturePct: snapshot?.soilMoisturePct,
+      temperatureC: snapshot?.temperatureC,
+    };
+    await this.events.save(event).catch((err: unknown) =>
+      console.error('[Scheduler] No se pudo registrar la omision:', err),
+    );
+    console.warn(`[Scheduler] Horario omitido (${deviceId}): ${reason}`);
+  }
 
   async tick(now: Date = new Date()): Promise<void> {
     const minutes = this.minutesSinceLastTick(now);
@@ -80,25 +113,78 @@ export class ScheduledIrrigationService {
 
       try {
         const device = await this.devices.findById(deviceId);
-        if (!device || device.status !== 'online') {
-          console.warn(
-            `[Scheduler] Horario omitido: dispositivo no online (${deviceId})`,
+        if (!device) continue;
+
+        const snapshot = {
+          soilMoisturePct: device.lastTelemetry?.soilMoisturePct,
+          temperatureC: device.lastTelemetry?.temperatureC,
+        };
+
+        if (device.status !== 'online') {
+          await this.recordSkip(
+            deviceId,
+            'El dispositivo estaba sin conexion a la hora programada.',
+            snapshot,
           );
           continue;
         }
         if (!device.isActive) {
-          console.warn(
-            `[Scheduler] Horario omitido: dispositivo en pausa (${deviceId})`,
+          await this.recordSkip(
+            deviceId,
+            'El dispositivo estaba en pausa.',
+            snapshot,
           );
           continue;
         }
 
         const running = await this.events.findRunningByDeviceId(deviceId);
         if (running) {
-          console.warn(
-            `[Scheduler] Horario omitido: riego ya en curso (${deviceId})`,
+          await this.recordSkip(
+            deviceId,
+            'Ya habia un riego en curso.',
+            snapshot,
           );
           continue;
+        }
+
+        // US16: humedad suficiente -> no regar y dejar constancia del motivo.
+        const minMoisture = settings['minMoisture'];
+        const moisture = device.lastTelemetry?.soilMoisturePct;
+        if (
+          typeof minMoisture === 'number' &&
+          typeof moisture === 'number' &&
+          moisture > minMoisture
+        ) {
+          await this.recordSkip(
+            deviceId,
+            `La humedad (${moisture} %) ya superaba el minimo (${minMoisture} %).`,
+            snapshot,
+          );
+          continue;
+        }
+
+        // US18: aplazar por lluvia prevista solo si la planta esta expuesta.
+        if (this.weather && device.rainExposed) {
+          const forecast = await this.weather
+            .getForecastForDevice(device)
+            .catch(() => undefined);
+          const rainPausePct =
+            typeof settings['rainPausePct'] === 'number'
+              ? settings['rainPausePct']
+              : undefined;
+          const lastEvent = (
+            await this.events.findByDeviceId(deviceId).catch(() => [])
+          ).find((e) => e.status === 'completed');
+
+          const decision = evaluateRainDeferral(
+            { rainExposed: true, rainPausePct },
+            forecast,
+            { lastIrrigationAt: lastEvent?.endedAt },
+          );
+          if (decision.defer) {
+            await this.recordSkip(deviceId, decision.reason, snapshot);
+            continue;
+          }
         }
 
         const command = await this.edgeGateway.queueOpenValve(deviceId);

@@ -221,4 +221,23 @@ export const runMigrations = async (sql: PgClient): Promise<void> => {
     ALTER TABLE devices
       ADD COLUMN IF NOT EXISTS rain_exposed BOOLEAN NOT NULL DEFAULT false
   `;
+
+  // US35: decisiones del usuario sobre las recomendaciones de la IA.
+  await sql`
+    CREATE TABLE IF NOT EXISTS recommendation_decisions (
+      id                    TEXT PRIMARY KEY,
+      device_id             TEXT NOT NULL,
+      account_id            TEXT NOT NULL,
+      action                TEXT NOT NULL,
+      recommended_level     TEXT NOT NULL,
+      recommendation_reason TEXT,
+      note                  TEXT,
+      decided_at            TIMESTAMPTZ NOT NULL
+    )
+  `;
+
+  await sql`
+    CREATE INDEX IF NOT EXISTS recommendation_decisions_device_idx
+      ON recommendation_decisions (device_id, decided_at DESC)
+  `;
 };

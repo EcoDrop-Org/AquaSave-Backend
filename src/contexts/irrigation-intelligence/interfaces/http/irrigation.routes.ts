@@ -10,6 +10,19 @@ import {
 import { param } from '../../../../shared/http/params.js';
 import { notFound } from '../../../../shared/http/http-error.js';
 import { speciesById } from '../../../device-management/domain/plant-species.js';
+import { compareWithBaseline } from '../../domain/consumption-baseline.js';
+import {
+  consumptionForEvent,
+  consumptionForPeriod,
+} from '../../domain/water-consumption.js';
+
+// US35: el usuario acepta o descarta una recomendacion.
+const decisionSchema = z.object({
+  action: z.enum(['accepted', 'dismissed']),
+  recommendedLevel: z.string().min(1).max(30),
+  recommendationReason: z.string().max(500).optional(),
+  note: z.string().max(300).optional(),
+});
 
 const chatSchema = z.object({
   message: z.string().min(1).max(500),
@@ -229,7 +242,116 @@ export const createIrrigationRouter = (services: AppServices) => {
           deviceId,
           accountId,
         );
-      res.json({ events });
+      // US11: cada evento dice como se obtuvo su volumen, para no presentar
+      // una estimacion como una medicion.
+      res.json({
+        events: events.map((event) => ({
+          ...event,
+          consumption: consumptionForEvent(event),
+        })),
+      });
+    }),
+  );
+
+  // US35: registrar la decision del usuario. Aceptar un nivel que pide agua
+  // inicia el riego en el mismo paso.
+  router.post(
+    '/devices/:deviceId/recommendation/decision',
+    asyncHandler(async (req, res) => {
+      const { accountId } = requireAuth(req);
+      const deviceId = param(req.params, 'deviceId');
+      const body = decisionSchema.parse(req.body);
+
+      const result =
+        await services.irrigationIntelligence.decideRecommendation.execute({
+          deviceId,
+          accountId,
+          ...body,
+        });
+      res.status(201).json(result);
+    }),
+  );
+
+  router.get(
+    '/devices/:deviceId/recommendation/decisions',
+    asyncHandler(async (req, res) => {
+      const { accountId } = requireAuth(req);
+      const deviceId = param(req.params, 'deviceId');
+
+      const device = await services.deviceManagement.repository.findById(deviceId);
+      if (!device || device.accountId !== accountId) {
+        throw notFound('Device not found');
+      }
+
+      const decisions =
+        await services.irrigationIntelligence.decisionRepository.listByDevice(
+          deviceId,
+          50,
+        );
+      res.json({ decisions });
+    }),
+  );
+
+  // US23: ciclos omitidos agrupados por motivo, separados de los ejecutados.
+  router.get(
+    '/devices/:deviceId/skipped',
+    asyncHandler(async (req, res) => {
+      const { accountId } = requireAuth(req);
+      const deviceId = param(req.params, 'deviceId');
+      const events =
+        await services.irrigationIntelligence.listIrrigationEvents.execute(
+          deviceId,
+          accountId,
+        );
+
+      const skipped = events.filter((event) => event.wasSkipped);
+      const byReason = new Map<string, number>();
+      for (const event of skipped) {
+        const reason = event.skipReason ?? 'Sin motivo registrado';
+        byReason.set(reason, (byReason.get(reason) ?? 0) + 1);
+      }
+
+      res.json({
+        skipped,
+        executed: events.filter((event) => !event.wasSkipped).length,
+        groups: [...byReason.entries()]
+          .map(([reason, count]) => ({ reason, count }))
+          .sort((a, b) => b.count - a.count),
+      });
+    }),
+  );
+
+  // US25 + US26: consumo del periodo y comparacion con la linea base.
+  router.get(
+    '/devices/:deviceId/consumption',
+    asyncHandler(async (req, res) => {
+      const { accountId } = requireAuth(req);
+      const deviceId = param(req.params, 'deviceId');
+      const rawDays = Number(req.query['days'] ?? 7);
+      const days = Number.isFinite(rawDays)
+        ? Math.min(Math.max(Math.trunc(rawDays), 1), 365)
+        : 7;
+
+      const events =
+        await services.irrigationIntelligence.listIrrigationEvents.execute(
+          deviceId,
+          accountId,
+        );
+
+      const periodEnd = new Date();
+      const periodStart = new Date(
+        periodEnd.getTime() - days * 24 * 60 * 60 * 1000,
+      );
+      const inPeriod = events.filter((event) => {
+        const at = Date.parse(event.startedAt);
+        return at >= periodStart.getTime() && at < periodEnd.getTime();
+      });
+
+      res.json({
+        periodDays: days,
+        consumption: consumptionForPeriod(inPeriod),
+        baseline: compareWithBaseline(events, periodStart, periodEnd),
+      });
     }),
   );
 

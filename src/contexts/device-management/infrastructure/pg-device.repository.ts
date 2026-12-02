@@ -19,6 +19,7 @@ type DeviceRow = {
   plant_count: number;
   crop_type: string | null;
   species_id: string | null;
+  rain_exposed: boolean | null;
   valve_state: string;
   last_telemetry: SensorReading | null;
   created_at: Date;
@@ -43,6 +44,7 @@ const rowToDevice = (row: DeviceRow): Device =>
     plantCount: row.plant_count,
     cropType: row.crop_type ?? undefined,
     speciesId: row.species_id ?? undefined,
+    rainExposed: row.rain_exposed ?? undefined,
     valveState: row.valve_state as ValveState,
     lastTelemetry: row.last_telemetry ?? undefined,
     createdAt: row.created_at.toISOString(),
@@ -110,6 +112,7 @@ export class PgDeviceRepository implements DeviceRepository {
           plant_count        = ${device.plantCount},
           crop_type          = ${device.cropType ?? null},
           species_id         = ${device.speciesId ?? null},
+          rain_exposed       = ${device.rainExposed ?? false},
           valve_state        = ${device.valveState},
           last_telemetry     = ${device.lastTelemetry ? this.sql.json(device.lastTelemetry) : null},
           updated_at         = NOW()

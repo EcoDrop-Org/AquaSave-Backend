@@ -11,6 +11,7 @@ export type UpdateDeviceInput = {
   plantCount?: number;
   cropType?: string | null;
   speciesId?: string;
+  rainExposed?: boolean;
 };
 
 export class UpdateDeviceService {
@@ -34,6 +35,7 @@ export class UpdateDeviceService {
           ? undefined
           : input.cropType ?? device.cropType,
       speciesId: input.speciesId ?? device.speciesId,
+      rainExposed: input.rainExposed ?? device.rainExposed,
     });
 
     return this.devices.update(updated);

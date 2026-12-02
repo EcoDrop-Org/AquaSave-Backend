@@ -23,6 +23,12 @@ export type Device = {
   cropType?: string;
   /** Especie de la planta (ver plant-species.ts). Define los umbrales. */
   speciesId?: string;
+  /**
+   * true cuando la planta esta a la intemperie y la lluvia la riega de
+   * verdad (US19). Solo entonces se aplaza un riego por pronostico: una
+   * planta bajo techo no se moja porque llueva.
+   */
+  rainExposed?: boolean;
   valveState: ValveState;
   lastTelemetry?: SensorReading;
   createdAt: string;

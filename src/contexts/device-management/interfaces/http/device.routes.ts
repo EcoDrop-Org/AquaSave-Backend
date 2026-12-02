@@ -33,6 +33,8 @@ const updateDeviceSchema = z.object({
   plantCount: z.number().int().min(1).max(1000).optional(),
   cropType: z.string().min(2).nullable().optional(),
   speciesId: z.string().min(2).max(40).optional(),
+  // US19: solo una planta expuesta puede aplazar su riego por lluvia.
+  rainExposed: z.boolean().optional(),
 });
 
 export const createDeviceRouter = (services: AppServices) => {
