@@ -61,7 +61,7 @@ export class FileUserRepository implements UserRepository {
     return updated;
   }
 
-  async updateProfile(userId: string, fields: { fullName?: string; locationCity?: string; avatarUrl?: string; phone?: string }): Promise<User> {
+  async updateProfile(userId: string, fields: { fullName?: string; locationCity?: string; avatarUrl?: string; phone?: string; profileType?: string }): Promise<User> {
     const data = await this.store.read();
     const index = data.users.findIndex((u) => u.id === userId);
     if (index < 0) throw notFound('User not found');
@@ -73,6 +73,8 @@ export class FileUserRepository implements UserRepository {
         ...current.profile,
         fullName: fields.fullName ?? current.profile.fullName,
         locationCity: fields.locationCity ?? current.profile.locationCity,
+        profileType: (fields.profileType ??
+          current.profile.profileType) as typeof current.profile.profileType,
       },
       avatarUrl: fields.avatarUrl ?? current.avatarUrl,
       phone: fields.phone ?? current.phone,

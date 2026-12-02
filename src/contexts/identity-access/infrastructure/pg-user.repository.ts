@@ -105,7 +105,7 @@ export class PgUserRepository implements UserRepository {
 
   async updateProfile(
     userId: string,
-    fields: { fullName?: string; locationCity?: string; avatarUrl?: string; phone?: string },
+    fields: { fullName?: string; locationCity?: string; avatarUrl?: string; phone?: string; profileType?: string },
   ): Promise<User> {
     const rows = await this.sql<UserRow[]>`
       UPDATE users
@@ -113,7 +113,8 @@ export class PgUserRepository implements UserRepository {
         full_name     = COALESCE(${fields.fullName ?? null}, full_name),
         location_city = COALESCE(${fields.locationCity ?? null}, location_city),
         avatar_url    = COALESCE(${fields.avatarUrl ?? null}, avatar_url),
-        phone         = COALESCE(${fields.phone ?? null}, phone)
+        phone         = COALESCE(${fields.phone ?? null}, phone),
+        profile_type  = COALESCE(${fields.profileType ?? null}, profile_type)
       WHERE id = ${userId}
       RETURNING *
     `;

@@ -39,6 +39,9 @@ const updateProfileSchema = z.object({
   locationCity: z.string().min(2).optional(),
   avatarUrl: z.string().optional(),
   phone: z.string().optional(),
+  // Quien entra con Google no elige perfil al registrarse: se le asigna
+  // 'principiante' y lo corrige aqui.
+  profileType: z.enum(['principiante', 'experto']).optional(),
 });
 
 // US03: el cliente obtiene el id_token con el SDK de Google y lo manda aqui.
