@@ -26,9 +26,17 @@ export type User = {
   lastLoginAt?: string;
 };
 
-export type PublicUser = Omit<User, 'passwordHash'>;
+export type PublicUser = Omit<User, 'passwordHash'> & {
+  /**
+   * Si la cuenta tiene contrasena propia. Las creadas con Google no la
+   * tienen, y sin este dato la app no puede saberlo: el hash nunca sale
+   * del backend. Se usa para no ofrecer "cambiar contrasena" a quien no
+   * tiene una que cambiar.
+   */
+  hasPassword: boolean;
+};
 
 export const toPublicUser = (user: User): PublicUser => {
-  const { passwordHash: _passwordHash, ...publicUser } = user;
-  return publicUser;
+  const { passwordHash, ...publicUser } = user;
+  return { ...publicUser, hasPassword: passwordHash.length > 0 };
 };

@@ -3,6 +3,7 @@ import { z } from 'zod';
 
 import type { AppServices } from '../../../../composition-root.js';
 import { asyncHandler } from '../../../../shared/http/async-handler.js';
+import { toPublicUser } from '../../domain/user.js';
 import {
   authMiddleware,
   extractBearerToken,
@@ -150,8 +151,9 @@ export const createAuthRouter = (services: AppServices) => {
         auth.user.id,
         input,
       );
-      const { passwordHash: _, ...publicUser } = updated;
-      res.json({ user: publicUser });
+      // toPublicUser y no un destructuring a mano: asi la respuesta del
+      // PATCH trae los mismos campos que /me, hasPassword incluido.
+      res.json({ user: toPublicUser(updated) });
     }),
   );
 
