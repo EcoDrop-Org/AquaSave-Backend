@@ -8,6 +8,7 @@ import { createDeviceRouter } from './contexts/device-management/interfaces/http
 import { createEdgeDeviceRouter } from './contexts/device-management/interfaces/http/edge-device.routes.js';
 import { createIrrigationRouter } from './contexts/irrigation-intelligence/interfaces/http/irrigation.routes.js';
 import { createWeatherRouter } from './contexts/irrigation-intelligence/interfaces/http/weather.routes.js';
+import { createAlertRouter } from './contexts/monitoring-alerts/interfaces/http/alert.routes.js';
 import type { AppServices } from './composition-root.js';
 import { createSwaggerRouter } from './openapi/swagger.routes.js';
 
@@ -39,6 +40,7 @@ export const createApp = (env: AppEnv, services: AppServices) => {
   app.use('/api/edge', createEdgeDeviceRouter(env, services));
   app.use('/api/irrigation', createIrrigationRouter(services));
   app.use('/api/weather', createWeatherRouter(services));
+  app.use('/api/alerts', createAlertRouter(services));
 
   app.use(errorHandler);
 

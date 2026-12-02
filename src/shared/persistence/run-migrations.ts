@@ -144,4 +144,81 @@ export const runMigrations = async (sql: PgClient): Promise<void> => {
     ALTER TABLE devices
       ALTER COLUMN plant_count SET DEFAULT 1
   `;
+
+  // EP06: alertas de monitoreo (US20-US23, US29).
+  await sql`
+    CREATE TABLE IF NOT EXISTS alerts (
+      id               TEXT PRIMARY KEY,
+      device_id        TEXT NOT NULL,
+      account_id       TEXT NOT NULL,
+      type             TEXT NOT NULL,
+      severity         TEXT NOT NULL,
+      message          TEXT NOT NULL,
+      guidance         TEXT,
+      triggered_value  DOUBLE PRECISION,
+      threshold_value  DOUBLE PRECISION,
+      created_at       TIMESTAMPTZ NOT NULL,
+      resolved_at      TIMESTAMPTZ,
+      last_notified_at TIMESTAMPTZ
+    )
+  `;
+
+  await sql`
+    CREATE INDEX IF NOT EXISTS alerts_account_idx
+      ON alerts (account_id, created_at DESC)
+  `;
+
+  // Buscar la alerta abierta de un tipo es la consulta mas frecuente: ocurre
+  // en cada lectura de telemetria (cada 5 s por dispositivo).
+  await sql`
+    CREATE INDEX IF NOT EXISTS alerts_open_idx
+      ON alerts (device_id, type) WHERE resolved_at IS NULL
+  `;
+
+  // EP11: planes de servicio y suscripciones (US40, US41).
+  await sql`
+    CREATE TABLE IF NOT EXISTS subscriptions (
+      account_id   TEXT PRIMARY KEY,
+      plan_id      TEXT NOT NULL,
+      status       TEXT NOT NULL,
+      started_at   TIMESTAMPTZ NOT NULL,
+      renews_at    TIMESTAMPTZ,
+      cancelled_at TIMESTAMPTZ
+    )
+  `;
+
+  // US04: tokens de restablecimiento de contrasena.
+  await sql`
+    CREATE TABLE IF NOT EXISTS password_resets (
+      token      TEXT PRIMARY KEY,
+      user_id    TEXT NOT NULL REFERENCES users(id),
+      created_at TIMESTAMPTZ NOT NULL,
+      expires_at TIMESTAMPTZ NOT NULL,
+      used_at    TIMESTAMPTZ
+    )
+  `;
+
+  // US03: identidad federada (Google). Se guarda el subject del proveedor,
+  // no el correo: vincular por correo permitiria apropiarse de una cuenta.
+  await sql`
+    ALTER TABLE users
+      ADD COLUMN IF NOT EXISTS google_subject TEXT
+  `;
+
+  await sql`
+    CREATE UNIQUE INDEX IF NOT EXISTS users_google_subject_idx
+      ON users (google_subject) WHERE google_subject IS NOT NULL
+  `;
+
+  // US08: la contrasena es opcional en cuentas creadas con Google.
+  await sql`
+    ALTER TABLE users
+      ALTER COLUMN password_hash DROP NOT NULL
+  `;
+
+  // US19: exposicion a lluvia por planta, para el aplazamiento climatico.
+  await sql`
+    ALTER TABLE devices
+      ADD COLUMN IF NOT EXISTS rain_exposed BOOLEAN NOT NULL DEFAULT false
+  `;
 };

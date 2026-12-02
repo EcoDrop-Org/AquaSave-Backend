@@ -49,6 +49,19 @@ export const createEdgeDeviceRouter = (
         pumpOn: payload.pumpOn,
         flowRateLMin: payload.flowRateLMin,
       });
+      // Alertas de monitoreo (US20-US22). Es el unico punto por el que pasan
+      // todas las lecturas. Un fallo aqui no debe perder la telemetria ya
+      // guardada, asi que se registra y se sigue.
+      await services.monitoringAlerts.evaluateAlerts
+        .execute({
+          deviceId,
+          soilMoisturePct: payload.soilMoisturePct,
+          temperatureC: payload.temperatureC,
+          soilSensorOk: payload.soilSensorOk,
+        })
+        .catch((err: unknown) =>
+          console.error('[Alerts] Evaluacion fallida:', err),
+        );
       res.status(202).json({ device });
     }),
   );

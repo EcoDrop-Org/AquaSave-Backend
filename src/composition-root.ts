@@ -38,6 +38,12 @@ import { FileIrrigationEventRepository } from './contexts/irrigation-intelligenc
 import { PgEdgeDeviceGateway } from './contexts/irrigation-intelligence/infrastructure/pg-edge-device-gateway.js';
 import { PgIrrigationEventRepository } from './contexts/irrigation-intelligence/infrastructure/pg-irrigation-event.repository.js';
 import { OpenMeteoWeatherService } from './contexts/irrigation-intelligence/infrastructure/open-meteo-weather.service.js';
+import { EvaluateAlertsService } from './contexts/monitoring-alerts/application/evaluate-alerts.service.js';
+import { ListAlertsQuery } from './contexts/monitoring-alerts/application/list-alerts.query.js';
+import { ResolveAlertService } from './contexts/monitoring-alerts/application/resolve-alert.service.js';
+import type { AlertRepository } from './contexts/monitoring-alerts/domain/repositories/alert-repository.js';
+import { FileAlertRepository } from './contexts/monitoring-alerts/infrastructure/file-alert.repository.js';
+import { PgAlertRepository } from './contexts/monitoring-alerts/infrastructure/pg-alert.repository.js';
 import type { PgClient } from './shared/persistence/pg-client.js';
 
 export type AppServices = ReturnType<typeof buildServices>;
@@ -62,6 +68,9 @@ export const buildServices = (env: AppEnv, sql?: PgClient) => {
   const edgeGateway: EdgeDeviceGateway = sql
     ? new PgEdgeDeviceGateway(sql)
     : new FileEdgeDeviceGateway(env.dataDir);
+  const alertRepository: AlertRepository = sql
+    ? new PgAlertRepository(sql)
+    : new FileAlertRepository(env.dataDir);
   const weatherService = new OpenMeteoWeatherService();
   // Ambos son opcionales: sin API key el motor de reglas responde igual.
   const geminiAdvice = new GeminiAdviceService(
@@ -108,6 +117,15 @@ export const buildServices = (env: AppEnv, sql?: PgClient) => {
       recordTelemetry: new RecordTelemetryService(deviceRepository),
       updateDeviceStatus: new UpdateDeviceStatusService(deviceRepository),
       repository: deviceRepository,
+    },
+    monitoringAlerts: {
+      evaluateAlerts: new EvaluateAlertsService(
+        alertRepository,
+        deviceRepository,
+      ),
+      listAlerts: new ListAlertsQuery(alertRepository),
+      resolveAlert: new ResolveAlertService(alertRepository),
+      repository: alertRepository,
     },
     irrigationIntelligence: {
       startIrrigation: new StartIrrigationService(
