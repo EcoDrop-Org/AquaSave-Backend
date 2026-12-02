@@ -55,6 +55,10 @@ import { ResolveAlertService } from './contexts/monitoring-alerts/application/re
 import type { AlertRepository } from './contexts/monitoring-alerts/domain/repositories/alert-repository.js';
 import { FileAlertRepository } from './contexts/monitoring-alerts/infrastructure/file-alert.repository.js';
 import { PgAlertRepository } from './contexts/monitoring-alerts/infrastructure/pg-alert.repository.js';
+import { ManageSubscriptionService } from './contexts/service-plans/application/manage-subscription.service.js';
+import type { SubscriptionRepository } from './contexts/service-plans/domain/repositories/subscription-repository.js';
+import { FileSubscriptionRepository } from './contexts/service-plans/infrastructure/file-subscription.repository.js';
+import { PgSubscriptionRepository } from './contexts/service-plans/infrastructure/pg-subscription.repository.js';
 import type { PgClient } from './shared/persistence/pg-client.js';
 
 export type AppServices = ReturnType<typeof buildServices>;
@@ -71,6 +75,9 @@ export const buildServices = (env: AppEnv, sql?: PgClient) => {
   const passwordResetRepository: PasswordResetRepository = sql
     ? new PgPasswordResetRepository(sql)
     : new FilePasswordResetRepository(env.dataDir);
+  const subscriptionRepository: SubscriptionRepository = sql
+    ? new PgSubscriptionRepository(sql)
+    : new FileSubscriptionRepository(env.dataDir);
   const googleIdentity = new GoogleIdentityService(env.googleClientId);
   const jwtService = new JwtService(env.jwtSecret);
   const passwordHasher = new PasswordHasher();
@@ -156,6 +163,9 @@ export const buildServices = (env: AppEnv, sql?: PgClient) => {
       recordTelemetry: new RecordTelemetryService(deviceRepository),
       updateDeviceStatus: new UpdateDeviceStatusService(deviceRepository),
       repository: deviceRepository,
+    },
+    servicePlans: {
+      manageSubscription: new ManageSubscriptionService(subscriptionRepository),
     },
     monitoringAlerts: {
       evaluateAlerts: new EvaluateAlertsService(
