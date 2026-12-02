@@ -527,6 +527,140 @@ export const openApiDocument = {
         },
       },
     },
+    // EP06: alertas de monitoreo.
+    '/api/alerts': {
+      get: {
+        tags: ['Monitoring Alerts'],
+        summary: 'Recent alerts for the current account, with a summary',
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          {
+            name: 'limit',
+            in: 'query',
+            schema: { type: 'integer', minimum: 1, maximum: 200 },
+          },
+          { name: 'open', in: 'query', schema: { type: 'boolean' } },
+        ],
+        responses: { '200': { description: 'Alerts and summary' } },
+      },
+    },
+    '/api/alerts/devices/{deviceId}': {
+      get: {
+        tags: ['Monitoring Alerts'],
+        summary: 'Alerts raised for one device',
+        security: [{ bearerAuth: [] }],
+        parameters: [deviceIdParam()],
+        responses: { '200': { description: 'Alerts for the device' } },
+      },
+    },
+    '/api/alerts/{alertId}/resolve': {
+      post: {
+        tags: ['Monitoring Alerts'],
+        summary: 'Mark an alert as attended',
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          {
+            name: 'alertId',
+            in: 'path',
+            required: true,
+            schema: { type: 'string' },
+          },
+        ],
+        responses: { '204': { description: 'Alert resolved' } },
+      },
+    },
+    // EP11: planes y suscripciones.
+    '/api/plans': {
+      get: {
+        tags: ['Service Plans'],
+        summary: 'Published service plans (public, no auth)',
+        responses: { '200': { description: 'Plan catalogue' } },
+      },
+    },
+    '/api/plans/subscription': {
+      get: {
+        tags: ['Service Plans'],
+        summary: "Current account's subscription and effective plan",
+        security: [{ bearerAuth: [] }],
+        responses: { '200': { description: 'Subscription state' } },
+      },
+      post: {
+        tags: ['Service Plans'],
+        summary: 'Confirm a subscription (idempotent for the active plan)',
+        security: [{ bearerAuth: [] }],
+        responses: { '200': { description: 'Subscription state' } },
+      },
+      delete: {
+        tags: ['Service Plans'],
+        summary: 'Cancel the subscription and fall back to the free plan',
+        security: [{ bearerAuth: [] }],
+        responses: { '200': { description: 'Subscription state' } },
+      },
+    },
+    // US03 / US04
+    '/api/auth/google': {
+      post: {
+        tags: ['Identity & Access'],
+        summary: "Sign in with a Google id_token",
+        responses: { '200': { description: 'Session issued' } },
+      },
+    },
+    '/api/auth/providers': {
+      get: {
+        tags: ['Identity & Access'],
+        summary: 'Which federated providers are configured',
+        responses: { '200': { description: 'Provider availability' } },
+      },
+    },
+    '/api/auth/forgot-password': {
+      post: {
+        tags: ['Identity & Access'],
+        summary: 'Request a password reset (same answer for unknown emails)',
+        responses: { '200': { description: 'Reset requested' } },
+      },
+    },
+    '/api/auth/reset-password': {
+      post: {
+        tags: ['Identity & Access'],
+        summary: 'Consume a reset token and set a new password',
+        responses: { '200': { description: 'Password updated' } },
+      },
+    },
+    // US11 / US23 / US26 / US35
+    '/api/irrigation/devices/{deviceId}/consumption': {
+      get: {
+        tags: ['Irrigation Intelligence'],
+        summary: 'Period consumption and comparison with the previous one',
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          deviceIdParam(),
+          {
+            name: 'days',
+            in: 'query',
+            schema: { type: 'integer', minimum: 1, maximum: 365 },
+          },
+        ],
+        responses: { '200': { description: 'Consumption and baseline' } },
+      },
+    },
+    '/api/irrigation/devices/{deviceId}/skipped': {
+      get: {
+        tags: ['Irrigation Intelligence'],
+        summary: 'Skipped cycles grouped by reason',
+        security: [{ bearerAuth: [] }],
+        parameters: [deviceIdParam()],
+        responses: { '200': { description: 'Skipped cycles' } },
+      },
+    },
+    '/api/irrigation/devices/{deviceId}/recommendation/decision': {
+      post: {
+        tags: ['Irrigation Intelligence'],
+        summary: 'Accept or dismiss a recommendation',
+        security: [{ bearerAuth: [] }],
+        parameters: [deviceIdParam()],
+        responses: { '201': { description: 'Decision recorded' } },
+      },
+    },
     '/api/edge/devices/{deviceId}/telemetry': {
       post: {
         tags: ['Edge API'],

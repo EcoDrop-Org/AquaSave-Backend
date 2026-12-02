@@ -7,6 +7,13 @@ import type { IrrigationEventRepository } from '../domain/repositories/irrigatio
 import { evaluateRainDeferral } from '../domain/rain-deferral.js';
 import type { WeatherIntegrationService } from '../domain/ports/weather-integration-service.js';
 
+/**
+ * Margen para confiar en la hora del dispositivo (US16). El firmware publica
+ * telemetria cada 5 s; 3 minutos deja espacio a un corte breve de WiFi sin
+ * dar por buena la hora de un equipo que lleva mucho sin aparecer.
+ */
+const CLOCK_TRUST_WINDOW_MS = 3 * 60_000;
+
 type ScheduleSlot = {
   timeText: string;
   enabled: boolean;
@@ -119,6 +126,24 @@ export class ScheduledIrrigationService {
           soilMoisturePct: device.lastTelemetry?.soilMoisturePct,
           temperatureC: device.lastTelemetry?.temperatureC,
         };
+
+        // US16 escenario 1: el horario solo se ejecuta si el reloj de
+        // referencia es confiable. El ESP32 no tiene RTC: su unica prueba de
+        // estar en hora es haber reportado telemetria hace poco. Sin lectura
+        // fresca no se sabe si el dispositivo lleva horas desfasado.
+        const lastReportAt = device.lastTelemetry?.recordedAt;
+        const clockAgeMs = lastReportAt
+          ? Date.now() - Date.parse(lastReportAt)
+          : Number.POSITIVE_INFINITY;
+        if (clockAgeMs > CLOCK_TRUST_WINDOW_MS) {
+          await this.recordSkip(
+            deviceId,
+            'No se pudo confirmar la hora del dispositivo: no reporto ' +
+              'lecturas recientes.',
+            snapshot,
+          );
+          continue;
+        }
 
         if (device.status !== 'online') {
           await this.recordSkip(
