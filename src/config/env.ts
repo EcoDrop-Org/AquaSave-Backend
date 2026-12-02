@@ -20,6 +20,8 @@ export type AppEnv = {
    * ella el motor de reglas local responde igual (ver recommendation service).
    */
   geminiApiKey?: string;
+  /** Client ID OAuth de Google (US03). Sin el, ese login queda deshabilitado. */
+  googleClientId?: string;
   geminiModel: string;
   /** Key de Perenual para la ficha y foto de la especie. Opcional. */
   perenualApiKey?: string;
@@ -57,6 +59,7 @@ export const env: AppEnv = {
   scheduleTimezone: process.env.SCHEDULE_TIMEZONE ?? 'America/Lima',
   scheduledRunMinutes: Number(process.env.SCHEDULED_RUN_MINUTES ?? 5),
   geminiApiKey: optional(process.env.GEMINI_API_KEY),
+  googleClientId: optional(process.env.GOOGLE_CLIENT_ID),
   geminiModel: process.env.GEMINI_MODEL ?? 'gemini-3.5-flash-lite',
   perenualApiKey: optional(process.env.PERENUAL_API_KEY),
 };

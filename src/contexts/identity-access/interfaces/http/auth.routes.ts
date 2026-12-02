@@ -41,6 +41,21 @@ const updateProfileSchema = z.object({
   phone: z.string().optional(),
 });
 
+// US03: el cliente obtiene el id_token con el SDK de Google y lo manda aqui.
+const googleLoginSchema = z.object({
+  idToken: z.string().min(20),
+});
+
+// US04
+const forgotPasswordSchema = z.object({
+  email: z.string().email(),
+});
+
+const resetPasswordSchema = z.object({
+  token: z.string().min(20),
+  newPassword: z.string().min(8),
+});
+
 const changePasswordSchema = z.object({
   currentPassword: z.string().min(1),
   newPassword: z.string().min(8),
@@ -48,6 +63,43 @@ const changePasswordSchema = z.object({
 
 export const createAuthRouter = (services: AppServices) => {
   const router = Router();
+
+  // US03: inicio de sesion con Google.
+  router.post(
+    '/google',
+    asyncHandler(async (req, res) => {
+      const { idToken } = googleLoginSchema.parse(req.body);
+      const result =
+        await services.identityAccess.loginWithGoogle.execute(idToken);
+      res.status(result.created ? 201 : 200).json(result);
+    }),
+  );
+
+  // La app usa esto para mostrar u ocultar el boton de Google.
+  router.get('/providers', (_req, res) => {
+    res.json({ google: services.identityAccess.googleEnabled });
+  });
+
+  // US04: solicitar el restablecimiento. Responde lo mismo exista o no el
+  // correo, para no revelar que cuentas estan registradas.
+  router.post(
+    '/forgot-password',
+    asyncHandler(async (req, res) => {
+      const { email } = forgotPasswordSchema.parse(req.body);
+      const result =
+        await services.identityAccess.requestPasswordReset.execute(email);
+      res.json(result);
+    }),
+  );
+
+  router.post(
+    '/reset-password',
+    asyncHandler(async (req, res) => {
+      const { token, newPassword } = resetPasswordSchema.parse(req.body);
+      await services.identityAccess.resetPassword.execute(token, newPassword);
+      res.json({ message: 'Contrasena actualizada. Inicia sesion de nuevo.' });
+    }),
+  );
 
   router.post(
     '/register',

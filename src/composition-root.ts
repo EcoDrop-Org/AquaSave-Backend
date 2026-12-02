@@ -8,6 +8,13 @@ import { JwtService } from './contexts/identity-access/domain/services/jwt-servi
 import { PasswordHasher } from './contexts/identity-access/domain/services/password-hasher.js';
 import { FileSessionRepository } from './contexts/identity-access/infrastructure/file-session.repository.js';
 import { FileUserRepository } from './contexts/identity-access/infrastructure/file-user.repository.js';
+import { LoginWithGoogleService } from './contexts/identity-access/application/login-with-google.service.js';
+import { RequestPasswordResetService } from './contexts/identity-access/application/request-password-reset.service.js';
+import { ResetPasswordService } from './contexts/identity-access/application/reset-password.service.js';
+import { GoogleIdentityService } from './contexts/identity-access/infrastructure/google-identity.service.js';
+import type { PasswordResetRepository } from './contexts/identity-access/domain/repositories/password-reset-repository.js';
+import { FilePasswordResetRepository } from './contexts/identity-access/infrastructure/file-password-reset.repository.js';
+import { PgPasswordResetRepository } from './contexts/identity-access/infrastructure/pg-password-reset.repository.js';
 import { PgSessionRepository } from './contexts/identity-access/infrastructure/pg-session.repository.js';
 import { PgUserRepository } from './contexts/identity-access/infrastructure/pg-user.repository.js';
 import { GetDeviceQuery } from './contexts/device-management/application/get-device.query.js';
@@ -61,6 +68,10 @@ export const buildServices = (env: AppEnv, sql?: PgClient) => {
   const sessionRepository = sql
     ? new PgSessionRepository(sql)
     : new FileSessionRepository(env.dataDir);
+  const passwordResetRepository: PasswordResetRepository = sql
+    ? new PgPasswordResetRepository(sql)
+    : new FilePasswordResetRepository(env.dataDir);
+  const googleIdentity = new GoogleIdentityService(env.googleClientId);
   const jwtService = new JwtService(env.jwtSecret);
   const passwordHasher = new PasswordHasher();
   const deviceRepository = sql
@@ -117,6 +128,22 @@ export const buildServices = (env: AppEnv, sql?: PgClient) => {
         jwtService,
         sessionRepository,
       ),
+      loginWithGoogle: new LoginWithGoogleService(
+        userRepository,
+        googleIdentity,
+        jwtService,
+        sessionRepository,
+      ),
+      requestPasswordReset: new RequestPasswordResetService(
+        userRepository,
+        passwordResetRepository,
+      ),
+      resetPassword: new ResetPasswordService(
+        userRepository,
+        passwordResetRepository,
+        passwordHasher,
+      ),
+      googleEnabled: googleIdentity.enabled,
       userRepository,
       passwordHasher,
     },

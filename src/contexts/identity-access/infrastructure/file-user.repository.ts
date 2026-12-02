@@ -28,6 +28,11 @@ export class FileUserRepository implements UserRepository {
     return data.users.find((user) => user.email === email.toLowerCase());
   }
 
+  async findByGoogleSubject(subject: string): Promise<User | undefined> {
+    const data = await this.store.read();
+    return data.users.find((user) => user.googleSubject === subject);
+  }
+
   async save(user: User): Promise<User> {
     const data = await this.store.read();
     data.users.push(user);

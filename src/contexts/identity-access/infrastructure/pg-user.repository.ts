@@ -7,7 +7,8 @@ import type { User } from '../domain/user.js';
 type UserRow = {
   id: string;
   email: string;
-  password_hash: string;
+  password_hash: string | null;
+  google_subject: string | null;
   full_name: string;
   profile_type: string;
   space_type: string | null;
@@ -23,7 +24,8 @@ type UserRow = {
 const rowToUser = (row: UserRow): User => ({
   id: row.id,
   email: row.email,
-  passwordHash: row.password_hash,
+  passwordHash: row.password_hash ?? '',
+  googleSubject: row.google_subject ?? undefined,
   profile: {
     fullName: row.full_name,
     profileType: row.profile_type as ProfileType,
@@ -57,16 +59,25 @@ export class PgUserRepository implements UserRepository {
     return row ? rowToUser(row) : undefined;
   }
 
+  async findByGoogleSubject(subject: string): Promise<User | undefined> {
+    const rows = await this.sql<UserRow[]>`
+      SELECT * FROM users WHERE google_subject = ${subject}
+    `;
+    const row = rows[0];
+    return row ? rowToUser(row) : undefined;
+  }
+
   async save(user: User): Promise<User> {
     await this.sql`
       INSERT INTO users (
-        id, email, password_hash, full_name, profile_type,
+        id, email, password_hash, google_subject, full_name, profile_type,
         space_type, crop_types, location_city, is_active,
         created_at, last_login_at
       ) VALUES (
         ${user.id},
         ${user.email},
-        ${user.passwordHash},
+        ${user.passwordHash || null},
+        ${user.googleSubject ?? null},
         ${user.profile.fullName},
         ${user.profile.profileType},
         ${user.profile.spaceType ?? null},

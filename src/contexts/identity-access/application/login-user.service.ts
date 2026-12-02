@@ -32,6 +32,11 @@ export class LoginUserService {
     if (!user || !user.isActive) {
       throw unauthorized('Invalid email or password');
     }
+    // Cuenta creada con Google: no tiene contrasena todavia. Sin esto, el
+    // verificador podria aceptar una contrasena contra un hash vacio.
+    if (!user.passwordHash) {
+      throw unauthorized('Esta cuenta inicia sesion con Google.');
+    }
 
     const validPassword = await this.passwordHasher.verify(
       input.password,
