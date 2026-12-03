@@ -93,6 +93,13 @@ export class PlantInfoService {
     let found: PlantSuggestion[] = [];
     try {
       found = await this.fetchSuggestions(query);
+
+      // Nunca se devuelve una lista vacia: la pantalla obliga a elegir una
+      // foto, asi que sin opciones el usuario se queda sin poder continuar.
+      // Pasa con nombres que iNaturalist no reconoce ("planta verde", un
+      // nombre local o un error de tecleo). Se cae a las ultimas palabras
+      // de lo escrito y, si tampoco, a plantas de interior comunes.
+      if (found.length === 0) found = await this.fetchFallback(query);
     } catch (err) {
       console.warn(
         `[iNaturalist] sugerencias ${query}:`,
@@ -102,6 +109,33 @@ export class PlantInfoService {
 
     if (found.length > 0) this.suggestions.set(key, found);
     return found;
+  }
+
+  /**
+   * Opciones cuando la busqueda exacta no devuelve nada.
+   *
+   * Primero con cada palabra por separado ("planta verde" -> "verde"), por
+   * si el nombre llevaba palabras de mas. Si sigue vacio, un surtido de
+   * plantas de maceta corrientes: no acertaran la especie, pero el usuario
+   * puede elegir la que mas se parezca y seguir adelante.
+   */
+  private async fetchFallback(query: string): Promise<PlantSuggestion[]> {
+    const words = query
+      .split(/\s+/)
+      .map((w) => w.trim())
+      .filter((w) => w.length >= 4);
+
+    for (const word of words) {
+      const byWord = await this.fetchSuggestions(word);
+      if (byWord.length > 0) return byWord;
+    }
+
+    const common = ['planta de interior', 'suculenta', 'helecho'];
+    for (const term of common) {
+      const generic = await this.fetchSuggestions(term);
+      if (generic.length > 0) return generic;
+    }
+    return [];
   }
 
   private async fetchSuggestions(term: string): Promise<PlantSuggestion[]> {
