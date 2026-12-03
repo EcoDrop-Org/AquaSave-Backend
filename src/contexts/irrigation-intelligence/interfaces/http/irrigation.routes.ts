@@ -43,6 +43,20 @@ export const createIrrigationRouter = (services: AppServices) => {
 
   router.use(authMiddleware(services));
 
+  // Candidatos con foto para "Otra planta": el usuario escribe un nombre
+  // y elige la imagen que corresponde a su planta. Solo vienen los que
+  // tienen foto, porque la pantalla exige elegir una.
+  router.get(
+    '/plant-suggestions',
+    asyncHandler(async (req, res) => {
+      requireAuth(req);
+      const term = String(req.query.q ?? '').trim().slice(0, 80);
+      const suggestions =
+        await services.irrigationIntelligence.plantInfo.suggest(term);
+      res.json({ suggestions });
+    }),
+  );
+
   // Ficha (foto + descripcion) de varias especies de una vez: las tarjetas
   // de "Mis plantas" las necesitan sin pedir una recomendacion completa.
   router.get(

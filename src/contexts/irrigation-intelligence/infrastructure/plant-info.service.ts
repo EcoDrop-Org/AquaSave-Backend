@@ -9,6 +9,14 @@ export type PlantInfo = {
   imageUrl?: string;
 };
 
+/** Candidato para elegir la planta por foto cuando no esta en el catalogo. */
+export type PlantSuggestion = {
+  /** Nombre comun en espanol si lo hay; si no, el cientifico. */
+  commonName: string;
+  scientificName: string;
+  imageUrl: string;
+};
+
 /**
  * Ficha de la planta: descripcion de Wikipedia y foto de iNaturalist.
  *
@@ -28,6 +36,7 @@ export class PlantInfoService {
   private readonly wiki = new Map<string, WikiSummary>();
   private readonly images = new Map<string, string | undefined>();
   private readonly aiDescriptions = new Map<string, string>();
+  private readonly suggestions = new Map<string, PlantSuggestion[]>();
 
   constructor(private readonly gemini?: GeminiAdviceService) {}
 
@@ -65,6 +74,99 @@ export class PlantInfoService {
 
     if (!description && !imageUrl) return undefined;
     return { description, imageUrl };
+  }
+
+  /**
+   * Candidatos con foto para lo que el usuario escribio.
+   *
+   * Solo devuelve los que TIENEN foto: la pantalla obliga a elegir una
+   * imagen, asi que un candidato sin ella no serviria de nada.
+   */
+  async suggest(term: string): Promise<PlantSuggestion[]> {
+    const query = term.trim();
+    if (query.length < 2) return [];
+
+    const key = query.toLowerCase();
+    const cached = this.suggestions.get(key);
+    if (cached) return cached;
+
+    let found: PlantSuggestion[] = [];
+    try {
+      found = await this.fetchSuggestions(query);
+    } catch (err) {
+      console.warn(
+        `[iNaturalist] sugerencias ${query}:`,
+        err instanceof Error ? err.message : err,
+      );
+    }
+
+    if (found.length > 0) this.suggestions.set(key, found);
+    return found;
+  }
+
+  private async fetchSuggestions(term: string): Promise<PlantSuggestion[]> {
+    const url = new URL('https://api.inaturalist.org/v1/taxa');
+    url.searchParams.set('q', term);
+    url.searchParams.set('per_page', '20');
+    // Pide los nombres comunes en espanol para no mostrar solo latin.
+    url.searchParams.set('locale', 'es');
+
+    const response = await fetch(url, {
+      headers: { 'user-agent': USER_AGENT, accept: 'application/json' },
+      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+    });
+    if (!response.ok) return [];
+
+    const body = (await response.json()) as {
+      results?: {
+        name?: string;
+        preferred_common_name?: string;
+        rank?: string;
+        iconic_taxon_name?: string;
+        default_photo?: { medium_url?: string } | null;
+      }[];
+    };
+
+    // iNaturalist devuelve primero la familia o el orden ("Lamiaceae"
+    // antes que "Origanum vulgare"). El usuario busca SU planta, asi que
+    // van delante las especies y al final los grupos amplios.
+    const rankOrder = (rank?: string): number => {
+      switch (rank) {
+        case 'subspecies':
+        case 'variety':
+        case 'form':
+        case 'species':
+          return 0;
+        case 'genus':
+          return 1;
+        default:
+          return 2;
+      }
+    };
+    const ranked = [...(body.results ?? [])].sort(
+      (a, b) => rankOrder(a.rank) - rankOrder(b.rank),
+    );
+
+    const seen = new Set<string>();
+    const out: PlantSuggestion[] = [];
+    for (const taxon of ranked) {
+      // Igual que en fetchPhoto: hay que filtrar Plantae aqui, porque el
+      // parametro iconic_taxa de la API no filtra.
+      if (taxon.iconic_taxon_name !== 'Plantae') continue;
+      const imageUrl = taxon.default_photo?.medium_url;
+      const scientificName = taxon.name?.trim() ?? '';
+      if (!imageUrl || !scientificName) continue;
+      if (seen.has(scientificName)) continue;
+      seen.add(scientificName);
+
+      out.push({
+        commonName: taxon.preferred_common_name?.trim() || scientificName,
+        scientificName,
+        imageUrl,
+      });
+      if (out.length === 8) break;
+    }
+    return out;
   }
 
   // ── Descripcion: Wikipedia ────────────────────────────────────────────────
