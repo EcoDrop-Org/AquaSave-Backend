@@ -10,7 +10,8 @@
     "build": "tsc -p tsconfig.json",
     "test": "vitest run",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "dev:local": "tsx watch src/main.local.ts"
+    "dev:local": "tsx watch src/main.local.ts",
+    "test:acceptance": "npm run build && cucumber-js --import features/steps/api.mjs"
   },
   "dependencies": {
     "cors": "^2.8.5",
@@ -22,6 +23,7 @@
     "zod": "^4.2.1"
   },
   "devDependencies": {
+    "@cucumber/cucumber": "12.9.0",
     "@types/cors": "^2.8.19",
     "@types/express": "^5.0.6",
     "@types/jsonwebtoken": "^9.0.10",

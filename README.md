@@ -215,3 +215,18 @@ npm run typecheck
 npm test
 npm run build
 ```
+
+### Pruebas de aceptación
+
+Con Node.js 24 y npm 11, ejecutar desde la raíz:
+
+```sh
+npm ci
+npm run test:acceptance
+```
+
+Cucumber lee los escenarios en español de `features/cuentas.feature` y
+`features/riego.feature`. Las etiquetas identifican las historias del informe.
+Los pasos de `features/steps/api.mjs` arrancan la API Express en un puerto
+local, crean datos temporales por escenario y verifican las respuestas por HTTP.
+La suite funciona sin PostgreSQL, claves de proveedores ni un kit conectado.
