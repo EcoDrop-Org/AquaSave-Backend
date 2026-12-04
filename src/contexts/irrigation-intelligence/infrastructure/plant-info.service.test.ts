@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { PlantInfoService } from './plant-info.service.js';
+import { PlantInfoService, proxiedPhotoUrl } from './plant-info.service.js';
 
 /** Respuesta de la API de taxones con los campos que lee el servicio. */
 const taxaResponse = (
@@ -143,5 +143,28 @@ describe('PlantInfoService.suggest', () => {
 
     expect(await new PlantInfoService().suggest('a')).toEqual([]);
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe('proxiedPhotoUrl', () => {
+  it('reenvia por el proxy las fotos de hosts sin CORS', () => {
+    const url = 'https://static.inaturalist.org/photos/1/medium.jpeg';
+
+    // Sin esto la foto queda en blanco en la web: Flutter pinta en canvas
+    // y el navegador exige la cabecera que ese host no manda.
+    expect(proxiedPhotoUrl(url)).toBe(
+      `/api/photo?url=${encodeURIComponent(url)}`,
+    );
+  });
+
+  it('deja intactas las fotos que ya traen CORS', () => {
+    const url =
+      'https://inaturalist-open-data.s3.amazonaws.com/photos/1/medium.jpg';
+
+    expect(proxiedPhotoUrl(url)).toBe(url);
+  });
+
+  it('no toca lo que no sea una URL valida', () => {
+    expect(proxiedPhotoUrl('no-es-una-url')).toBe('no-es-una-url');
   });
 });

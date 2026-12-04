@@ -10,6 +10,7 @@ import { createIrrigationRouter } from './contexts/irrigation-intelligence/inter
 import { createWeatherRouter } from './contexts/irrigation-intelligence/interfaces/http/weather.routes.js';
 import { createAlertRouter } from './contexts/monitoring-alerts/interfaces/http/alert.routes.js';
 import { createPlanRouter } from './contexts/service-plans/interfaces/http/plan.routes.js';
+import { createPhotoProxyRouter } from './shared/http/photo-proxy.router.js';
 import type { AppServices } from './composition-root.js';
 import { createSwaggerRouter } from './openapi/swagger.routes.js';
 
@@ -43,6 +44,9 @@ export const createApp = (env: AppEnv, services: AppServices) => {
   app.use('/api/weather', createWeatherRouter(services));
   app.use('/api/alerts', createAlertRouter(services));
   app.use('/api/plans', createPlanRouter(services));
+  // Sin autenticacion: lo consume la etiqueta <img> del navegador, que no
+  // manda cabeceras propias. Solo reenvia imagenes de hosts conocidos.
+  app.use('/api/photo', createPhotoProxyRouter());
 
   app.use(errorHandler);
 

@@ -2,6 +2,26 @@ import type { PlantSpecies } from '../../device-management/domain/plant-species.
 import type { GeminiAdviceService } from './gemini-advice.service.js';
 
 const FETCH_TIMEOUT_MS = 8_000;
+
+/**
+ * Hosts que no mandan cabecera CORS. Sus fotos se sirven por /api/photo,
+ * porque Flutter web pinta en canvas y sin esa cabecera el navegador no las
+ * muestra (en Android si se ven: ahi no hay politica de origen cruzado).
+ */
+const HOSTS_SIN_CORS = new Set(['static.inaturalist.org']);
+
+/**
+ * Ruta relativa a proposito: el backend no conoce su URL publica y asi no
+ * hace falta configurar una. El cliente la resuelve contra su apiBaseUrl.
+ */
+export const proxiedPhotoUrl = (imageUrl: string): string => {
+  try {
+    if (!HOSTS_SIN_CORS.has(new URL(imageUrl).host)) return imageUrl;
+    return `/api/photo?url=${encodeURIComponent(imageUrl)}`;
+  } catch {
+    return imageUrl;
+  }
+};
 const USER_AGENT = 'AquaSave/1.0 (proyecto universitario UPC)';
 
 export type PlantInfo = {
@@ -66,7 +86,8 @@ export class PlantInfoService {
 
     // iNaturalist suele tener mejor foto de la especie; la de Wikipedia
     // cubre lo que no es un taxon ("planta carnivora").
-    const imageUrl = photo ?? summary.imageUrl;
+    const rawImageUrl = photo ?? summary.imageUrl;
+    const imageUrl = rawImageUrl ? proxiedPhotoUrl(rawImageUrl) : undefined;
 
     // Sin descripcion de Wikipedia, la redacta el LLM.
     const description =
@@ -196,7 +217,7 @@ export class PlantInfoService {
       out.push({
         commonName: taxon.preferred_common_name?.trim() || scientificName,
         scientificName,
-        imageUrl,
+        imageUrl: proxiedPhotoUrl(imageUrl),
       });
       if (out.length === 8) break;
     }
